@@ -41,7 +41,6 @@ class CancelAppointmentServiceTest {
 
     CancelAppointmentService service;
 
-    // Slot: Lunes 2026-06-29 10:00 UTC
     private static final LocalDateTime SLOT_DT      = LocalDateTime.of(2026, 6, 29, 10, 0);
     private static final Instant       SLOT_INSTANT = Instant.parse("2026-06-29T10:00:00Z");
 
@@ -63,17 +62,30 @@ class CancelAppointmentServiceTest {
                 new FullName("Carlos Ruiz"), new IdentityDocument("1234567"),
                 new PhoneNumber("3001234567"), new Email("carlos@test.com"),
                 null, LocalDate.of(2026, 6, 28));
+    }
 
+    // ── Helpers: cada test declara solo los stubs que realmente usa ────────
+
+    private void stubFindAppointment() {
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+    }
+
+    private void stubSaveAppointment() {
         when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    private void stubPatientForPenalty() {
+        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
+        when(patientRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     // === Cancelacion a tiempo (>= 2h antes): sin penalizacion ===
 
     @Test
     void cancelacionConMasDe2h_noGeneraPenalizacion() {
-        Instant now = SLOT_INSTANT.minusSeconds(2 * 3600 + 60); // 2h01min antes
-        when(clock.now()).thenReturn(now);
+        stubFindAppointment();
+        stubSaveAppointment();
+        when(clock.now()).thenReturn(SLOT_INSTANT.minusSeconds(2 * 3600 + 60));
 
         Appointment result = service.cancel(appointmentId);
 
@@ -83,9 +95,10 @@ class CancelAppointmentServiceTest {
 
     @Test
     void cancelacionEnLimiteExacto2h_noGeneraPenalizacion() {
-        // Exactamente 2h antes: NO tardia (limite es < 2h, no <= 2h)
-        Instant now = SLOT_INSTANT.minusSeconds(2 * 3600);
-        when(clock.now()).thenReturn(now);
+        stubFindAppointment();
+        stubSaveAppointment();
+        // Exactamente 2h antes: NO tardia (limite es < 2h)
+        when(clock.now()).thenReturn(SLOT_INSTANT.minusSeconds(2 * 3600));
 
         service.cancel(appointmentId);
 
@@ -96,11 +109,11 @@ class CancelAppointmentServiceTest {
 
     @Test
     void cancelacionTardia_1h59min_generaPenalizacion() {
+        stubFindAppointment();
+        stubSaveAppointment();
+        stubPatientForPenalty();
         // 1h59min antes: tardia
-        Instant now = SLOT_INSTANT.minusSeconds(60 * 60 + 59 * 60);
-        when(clock.now()).thenReturn(now);
-        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
-        when(patientRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(clock.now()).thenReturn(SLOT_INSTANT.minusSeconds(60 * 60 + 59 * 60));
 
         service.cancel(appointmentId);
 
@@ -111,15 +124,15 @@ class CancelAppointmentServiceTest {
 
     @Test
     void cancelacionTardia_acumulaTresPenalizaciones_pacienteBloqueado() {
+        stubFindAppointment();
+        stubSaveAppointment();
+        stubPatientForPenalty();
         Instant now = SLOT_INSTANT.minusSeconds(3600); // 1h antes: tardia
         when(clock.now()).thenReturn(now);
 
         // 2 penalizaciones previas -> despues de esta: 3 -> bloqueado
         patient.registerPenalty(LocalDateTime.ofInstant(now.minusSeconds(86400), ZoneOffset.UTC));
         patient.registerPenalty(LocalDateTime.ofInstant(now.minusSeconds(86400 * 2L), ZoneOffset.UTC));
-
-        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
-        when(patientRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.cancel(appointmentId);
 
@@ -128,14 +141,14 @@ class CancelAppointmentServiceTest {
 
     @Test
     void cancelacionTardia_conSoloDosTotal_pacienteNoBloqueado() {
+        stubFindAppointment();
+        stubSaveAppointment();
+        stubPatientForPenalty();
         Instant now = SLOT_INSTANT.minusSeconds(3600); // tardia
         when(clock.now()).thenReturn(now);
 
         // 1 previa -> despues de esta: 2 -> no bloqueado
         patient.registerPenalty(LocalDateTime.ofInstant(now.minusSeconds(86400), ZoneOffset.UTC));
-
-        when(patientRepository.findById(patientId)).thenReturn(Optional.of(patient));
-        when(patientRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.cancel(appointmentId);
 
@@ -144,6 +157,7 @@ class CancelAppointmentServiceTest {
 
     @Test
     void debeRechazarSiCitaNoExiste() {
+        // Solo stubbing de findById que retorna empty
         when(appointmentRepository.findById(any())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.cancel(AppointmentId.generate()))
@@ -152,6 +166,8 @@ class CancelAppointmentServiceTest {
 
     @Test
     void cancelacionCambiaEstadoYRegistraCancelledAt() {
+        stubFindAppointment();
+        stubSaveAppointment();
         when(clock.now()).thenReturn(SLOT_INSTANT.minusSeconds(3 * 3600));
 
         Appointment result = service.cancel(appointmentId);

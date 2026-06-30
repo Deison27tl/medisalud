@@ -47,21 +47,20 @@ import static org.mockito.Mockito.*;
 class ScheduleAppointmentServiceTest {
 
     @Mock AppointmentRepositoryPort appointmentRepository;
-    @Mock DoctorRepositoryPort doctorRepository;
-    @Mock PatientRepositoryPort patientRepository;
-    @Mock HolidayPort holidayPort;
-    @Mock ClockPort clock;
+    @Mock DoctorRepositoryPort      doctorRepository;
+    @Mock PatientRepositoryPort     patientRepository;
+    @Mock HolidayPort               holidayPort;
+    @Mock ClockPort                 clock;
 
     ScheduleAppointmentService service;
 
-    // Lunes 2026-06-29 10:00
-    private static final LocalDateTime SLOT_DT = LocalDateTime.of(2026, 6, 29, 10, 0);
-    private static final Instant NOW = Instant.parse("2026-06-28T12:00:00Z");
+    private static final LocalDateTime SLOT_DT = LocalDateTime.of(2026, 6, 29, 10, 0); // Lunes
+    private static final Instant       NOW     = Instant.parse("2026-06-28T12:00:00Z");
 
-    private Doctor doctor;
+    private Doctor  doctor;
     private Patient patient;
-    private UUID doctorUuid;
-    private UUID patientUuid;
+    private UUID    doctorUuid;
+    private UUID    patientUuid;
 
     @BeforeEach
     void setUp() {
@@ -79,13 +78,43 @@ class ScheduleAppointmentServiceTest {
                 new FullName("Carlos Ruiz"), new IdentityDocument("1234567"),
                 new PhoneNumber("3001234567"), new Email("carlos@test.com"),
                 null, LocalDate.of(2026, 6, 28));
+    }
 
-        when(clock.now()).thenReturn(NOW);
+    // ── Helpers de stubbing: cada test invoca solo los que necesita ─────────
+
+    private void stubHolidayFree() {
         when(holidayPort.isHoliday(any())).thenReturn(false);
+    }
+
+    private void stubDoctorFound() {
         when(doctorRepository.findById(any())).thenReturn(Optional.of(doctor));
+    }
+
+    private void stubPatientFound() {
         when(patientRepository.findById(any())).thenReturn(Optional.of(patient));
+    }
+
+    private void stubClock() {
+        when(clock.now()).thenReturn(NOW);
+    }
+
+    private void stubNoActiveAppointments() {
         when(appointmentRepository.findActiveByDoctorAndSlot(any(), any())).thenReturn(List.of());
         when(appointmentRepository.findActiveByPatientAndSlot(any(), any())).thenReturn(List.of());
+    }
+
+    /** Stubs necesarios hasta validar patient.isBlocked (inclusive). */
+    private void stubBaseValidation() {
+        stubHolidayFree();
+        stubDoctorFound();
+        stubPatientFound();
+        stubClock();
+    }
+
+    /** Todos los stubs para el camino feliz completo. */
+    private void stubForHappyPath() {
+        stubBaseValidation();
+        stubNoActiveAppointments();
         when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
@@ -93,9 +122,14 @@ class ScheduleAppointmentServiceTest {
         return new ScheduleAppointmentCommand(patientUuid, doctorUuid, SLOT_DT);
     }
 
+    // ── Tests ───────────────────────────────────────────────────────────────
+
     @Test
     void debeProgramarCitaEnFranjaValida() {
+        stubForHappyPath();
+
         Appointment result = service.schedule(validCommand());
+
         assertThat(result.getStatus()).isEqualTo(AppointmentStatus.PROGRAMADA);
         assertThat(result.getSlot().getValue()).isEqualTo(SLOT_DT);
         verify(appointmentRepository).save(any());
@@ -103,7 +137,9 @@ class ScheduleAppointmentServiceTest {
 
     @Test
     void debeRechazarFranjaEnFestivo() {
+        // Solo necesitamos que holidayPort devuelva true; lanza antes de llegar a los repos
         when(holidayPort.isHoliday(any())).thenReturn(true);
+
         assertThatThrownBy(() -> service.schedule(validCommand()))
                 .isInstanceOf(InvalidSlotException.class)
                 .hasMessageContaining("festivo");
@@ -111,28 +147,36 @@ class ScheduleAppointmentServiceTest {
 
     @Test
     void debeRechazarFranjaEnDomingo() {
+        // TimeSlot lanza antes de que se llame cualquier puerto
         ScheduleAppointmentCommand cmd = new ScheduleAppointmentCommand(
                 patientUuid, doctorUuid, LocalDateTime.of(2026, 6, 28, 10, 0)); // domingo
+
         assertThatThrownBy(() -> service.schedule(cmd))
                 .isInstanceOf(InvalidSlotException.class);
     }
 
     @Test
     void debeRechazarSiMedicoNoExiste() {
+        stubHolidayFree();
         when(doctorRepository.findById(any())).thenReturn(Optional.empty());
+
         assertThatThrownBy(() -> service.schedule(validCommand()))
                 .isInstanceOf(DoctorNotFoundException.class);
     }
 
     @Test
     void debeRechazarSiPacienteNoExiste() {
+        stubHolidayFree();
+        stubDoctorFound();
         when(patientRepository.findById(any())).thenReturn(Optional.empty());
+
         assertThatThrownBy(() -> service.schedule(validCommand()))
                 .isInstanceOf(PatientNotFoundException.class);
     }
 
     @Test
     void debeRechazarPacienteConTresPenalizacionesRecientes_RN05() {
+        stubBaseValidation();
         patient.registerPenalty(LocalDateTime.ofInstant(NOW.minusSeconds(86400), ZoneOffset.UTC));
         patient.registerPenalty(LocalDateTime.ofInstant(NOW.minusSeconds(86400 * 2L), ZoneOffset.UTC));
         patient.registerPenalty(LocalDateTime.ofInstant(NOW.minusSeconds(86400 * 3L), ZoneOffset.UTC));
@@ -144,6 +188,7 @@ class ScheduleAppointmentServiceTest {
 
     @Test
     void debePermitirAgendarConDosPenalizaciones_RN05() {
+        stubForHappyPath();
         patient.registerPenalty(LocalDateTime.ofInstant(NOW.minusSeconds(86400), ZoneOffset.UTC));
         patient.registerPenalty(LocalDateTime.ofInstant(NOW.minusSeconds(86400 * 2L), ZoneOffset.UTC));
 
@@ -152,20 +197,25 @@ class ScheduleAppointmentServiceTest {
 
     @Test
     void debeRechazarConflictoHorarioMedico_RN02() {
+        stubBaseValidation();
         Appointment existing = new Appointment(AppointmentId.generate(),
                 PatientId.generate(), DoctorId.of(doctorUuid), new TimeSlot(SLOT_DT));
         when(appointmentRepository.findActiveByDoctorAndSlot(any(), any()))
                 .thenReturn(List.of(existing));
+
         assertThatThrownBy(() -> service.schedule(validCommand()))
                 .isInstanceOf(SlotNotAvailableException.class);
     }
 
     @Test
     void debeRechazarConflictoHorarioPaciente_RN04() {
+        stubBaseValidation();
+        when(appointmentRepository.findActiveByDoctorAndSlot(any(), any())).thenReturn(List.of());
         Appointment existing = new Appointment(AppointmentId.generate(),
                 PatientId.of(patientUuid), DoctorId.generate(), new TimeSlot(SLOT_DT));
         when(appointmentRepository.findActiveByPatientAndSlot(any(), any()))
                 .thenReturn(List.of(existing));
+
         assertThatThrownBy(() -> service.schedule(validCommand()))
                 .isInstanceOf(PatientSlotConflictException.class);
     }

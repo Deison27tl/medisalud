@@ -32,7 +32,6 @@ class RegisterPatientServiceTest {
     @BeforeEach
     void setUp() {
         service = new RegisterPatientService(patientRepository, clock);
-        when(clock.now()).thenReturn(NOW);
     }
 
     private RegisterPatientCommand validCommand(LocalDate birthDate) {
@@ -40,9 +39,14 @@ class RegisterPatientServiceTest {
                 "carlos@test.com", birthDate);
     }
 
+    private void stubClockAndDocumentFree() {
+        when(clock.now()).thenReturn(NOW);
+        when(patientRepository.existsByDocument(anyString())).thenReturn(false);
+    }
+
     @Test
     void debeRegistrarPacienteValido() {
-        when(patientRepository.existsByDocument(anyString())).thenReturn(false);
+        stubClockAndDocumentFree();
         when(patientRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Patient result = service.register(validCommand(LocalDate.of(1990, 1, 1)));
@@ -53,7 +57,7 @@ class RegisterPatientServiceTest {
 
     @Test
     void debeRegistrarPacienteSinFechaNacimiento() {
-        when(patientRepository.existsByDocument(anyString())).thenReturn(false);
+        stubClockAndDocumentFree();
         when(patientRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         assertThatCode(() -> service.register(validCommand(null))).doesNotThrowAnyException();
@@ -61,6 +65,7 @@ class RegisterPatientServiceTest {
 
     @Test
     void debeRechazarDocumentoDuplicado() {
+        // clock no se usa: el servicio lanza antes de llamarlo
         when(patientRepository.existsByDocument(anyString())).thenReturn(true);
 
         assertThatThrownBy(() -> service.register(validCommand(null)))
@@ -71,9 +76,8 @@ class RegisterPatientServiceTest {
 
     @Test
     void debeRechazarFechaNacimientoFutura() {
-        when(patientRepository.existsByDocument(anyString())).thenReturn(false);
+        stubClockAndDocumentFree();
 
-        // RN-03: birthDate futura
         assertThatThrownBy(() -> service.register(validCommand(LocalDate.of(2030, 1, 1))))
                 .isInstanceOf(InvalidValueException.class);
         verify(patientRepository, never()).save(any());

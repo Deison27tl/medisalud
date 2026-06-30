@@ -41,12 +41,12 @@ class MarkAppointmentAsAttendedServiceTest {
         appointment = new Appointment(appointmentId, PatientId.generate(), DoctorId.generate(),
                 new TimeSlot(LocalDateTime.of(2026, 6, 29, 10, 0)));
 
-        when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     @Test
     void debeCambiarEstadoAAtendida() {
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
+        when(appointmentRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         Appointment result = service.markAsAttended(appointmentId);
 

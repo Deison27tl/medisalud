@@ -55,13 +55,16 @@ class RescheduleAppointmentServiceTest {
 
         existingAppointment = new Appointment(appointmentId, patientId, doctorId,
                 new TimeSlot(OLD_SLOT));
+    }
 
+    private void stubFindExisting() {
         when(appointmentRepository.findById(appointmentId))
                 .thenReturn(Optional.of(existingAppointment));
     }
 
     @Test
     void reprogramacionExitosa_cancelaYCreaNuevaCita() {
+        stubFindExisting();
         Appointment newAppointment = new Appointment(AppointmentId.generate(),
                 patientId, doctorId, new TimeSlot(NEW_SLOT));
 
@@ -78,6 +81,7 @@ class RescheduleAppointmentServiceTest {
 
     @Test
     void reprogramacionFallida_nuevaFranjaOcupada_propagaExcepcion() {
+        stubFindExisting();
         when(cancelAppointmentUseCase.cancel(any())).thenReturn(existingAppointment);
         when(scheduleAppointmentUseCase.schedule(any()))
                 .thenThrow(new SlotNotAvailableException("Franja ocupada"));
@@ -103,6 +107,7 @@ class RescheduleAppointmentServiceTest {
 
     @Test
     void reprogramacionPasaIdsCorrectosPacienteYMedicoAlNuevoSchedule() {
+        stubFindExisting();
         Appointment newAppointment = new Appointment(AppointmentId.generate(),
                 patientId, doctorId, new TimeSlot(NEW_SLOT));
 

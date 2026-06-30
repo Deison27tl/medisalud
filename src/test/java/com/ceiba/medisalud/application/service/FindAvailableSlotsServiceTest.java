@@ -28,19 +28,20 @@ class FindAvailableSlotsServiceTest {
     @Mock HolidayPort holidayPort;
 
     FindAvailableSlotsService service;
+    DoctorId doctorId;
 
-    private DoctorId doctorId;
-
-    // Lunes 2026-06-29 (semana de prueba)
-    private static final LocalDate MONDAY    = LocalDate.of(2026, 6, 29);
-    private static final LocalDate SATURDAY  = LocalDate.of(2026, 7, 4);
-    private static final LocalDate SUNDAY    = LocalDate.of(2026, 7, 5);
+    private static final LocalDate MONDAY   = LocalDate.of(2026, 6, 29);
+    private static final LocalDate SATURDAY = LocalDate.of(2026, 7, 4);
+    private static final LocalDate SUNDAY   = LocalDate.of(2026, 7, 5);
 
     @BeforeEach
     void setUp() {
-        service   = new FindAvailableSlotsService(appointmentRepository, holidayPort);
-        doctorId  = DoctorId.generate();
+        service  = new FindAvailableSlotsService(appointmentRepository, holidayPort);
+        doctorId = DoctorId.generate();
+    }
 
+    /** Stubs para el caso base: sin festivos, sin citas existentes. */
+    private void stubNoHolidaysNoAppointments() {
         when(holidayPort.isHoliday(any())).thenReturn(false);
         when(appointmentRepository.findByDoctorAndDateRange(any(), any(), any()))
                 .thenReturn(List.of());
@@ -48,50 +49,58 @@ class FindAvailableSlotsServiceTest {
 
     @Test
     void lunesTotalDeFranjasEs20() {
-        // Lunes: 08:00-17:30 = 20 franjas de 30 min
+        stubNoHolidaysNoAppointments();
         List<TimeSlot> slots = service.findAvailable(doctorId, MONDAY, MONDAY);
         assertThat(slots).hasSize(20);
     }
 
     @Test
     void sabadoTotalDeFranjasEs10() {
-        // Sabado: 08:00-12:30 = 10 franjas
+        stubNoHolidaysNoAppointments();
         List<TimeSlot> slots = service.findAvailable(doctorId, SATURDAY, SATURDAY);
         assertThat(slots).hasSize(10);
     }
 
     @Test
     void domingoNoGeneraFranjas() {
+        // holidayPort NO se llama para domingo (short-circuit en DayOfWeek.SUNDAY)
+        // findByDoctorAndDateRange SÍ se llama (se invoca antes del loop)
+        when(appointmentRepository.findByDoctorAndDateRange(any(), any(), any()))
+                .thenReturn(List.of());
+
         List<TimeSlot> slots = service.findAvailable(doctorId, SUNDAY, SUNDAY);
         assertThat(slots).isEmpty();
     }
 
     @Test
     void festivoNoGeneraFranjas() {
+        when(appointmentRepository.findByDoctorAndDateRange(any(), any(), any()))
+                .thenReturn(List.of());
         when(holidayPort.isHoliday(MONDAY)).thenReturn(true);
+
         List<TimeSlot> slots = service.findAvailable(doctorId, MONDAY, MONDAY);
         assertThat(slots).isEmpty();
     }
 
     @Test
     void franjaOcupadaPorMedicoNoAparece() {
-        // Una cita activa en 10:00 del lunes
         LocalDateTime occupiedDt = LocalDateTime.of(2026, 6, 29, 10, 0);
         Appointment occupied = new Appointment(AppointmentId.generate(),
                 PatientId.generate(), doctorId, new TimeSlot(occupiedDt));
 
+        when(holidayPort.isHoliday(any())).thenReturn(false);
         when(appointmentRepository.findByDoctorAndDateRange(any(), any(), any()))
                 .thenReturn(List.of(occupied));
 
         List<TimeSlot> slots = service.findAvailable(doctorId, MONDAY, MONDAY);
 
         assertThat(slots).hasSize(19);
-        assertThat(slots.stream().map(TimeSlot::getValue))
-                .doesNotContain(occupiedDt);
+        assertThat(slots.stream().map(TimeSlot::getValue)).doesNotContain(occupiedDt);
     }
 
     @Test
     void primeroYUltimoSlotDeLunesCorrectos() {
+        stubNoHolidaysNoAppointments();
         List<TimeSlot> slots = service.findAvailable(doctorId, MONDAY, MONDAY);
         assertThat(slots.get(0).getValue()).isEqualTo(LocalDateTime.of(2026, 6, 29, 8, 0));
         assertThat(slots.get(slots.size() - 1).getValue())
@@ -100,9 +109,9 @@ class FindAvailableSlotsServiceTest {
 
     @Test
     void rangoVariosDiasCuentaFranjasSinDomingos() {
-        // Lun-Dom = Lun(20) + Mar(20) + Mie(20) + Jue(20) + Vie(20) + Sab(10) + Dom(0) = 110
-        LocalDate sunday = MONDAY.plusDays(6);
-        List<TimeSlot> slots = service.findAvailable(doctorId, MONDAY, sunday);
+        // Lun-Dom: 20+20+20+20+20+10+0 = 110
+        stubNoHolidaysNoAppointments();
+        List<TimeSlot> slots = service.findAvailable(doctorId, MONDAY, MONDAY.plusDays(6));
         assertThat(slots).hasSize(110);
     }
 }
