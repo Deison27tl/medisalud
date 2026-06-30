@@ -8,8 +8,7 @@ import java.util.regex.Pattern;
 public final class Email {
 
     private static final Pattern EMAIL_PATTERN =
-            Pattern.compile("^[^@\s]+@[^@\s]+\.[^@\s]+$");
-
+            Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
     private final String value;
 
     // nullable: email es opcional en Doctor
