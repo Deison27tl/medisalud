@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git init *)",
+      "Bash(git config *)",
+      "Bash(mvnw.cmd compile *)",
+      "Bash(./mvnw compile *)",
+      "Bash(New-Item -ItemType Directory -Force -Path \"C:\\\\Proyectos Java\\\\medisalud\\\\src\\\\test\\\\java\\\\com\\\\ceiba\\\\medisalud\\\\domain\\\\model\\\\shared\")",
+      "Bash(New-Item -ItemType Directory -Force -Path \"C:\\\\Proyectos Java\\\\medisalud\\\\src\\\\test\\\\java\\\\com\\\\ceiba\\\\medisalud\\\\domain\\\\model\\\\doctor\")",
+      "Bash(New-Item -ItemType Directory -Force -Path \"C:\\\\Proyectos Java\\\\medisalud\\\\src\\\\test\\\\java\\\\com\\\\ceiba\\\\medisalud\\\\domain\\\\model\\\\patient\")",
+      "Bash(New-Item -ItemType Directory -Force -Path \"C:\\\\Proyectos Java\\\\medisalud\\\\src\\\\test\\\\java\\\\com\\\\ceiba\\\\medisalud\\\\domain\\\\model\\\\appointment\")",
+      "Bash(mvn --version)"
+    ]
+  }
+}
