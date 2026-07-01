@@ -166,6 +166,15 @@ Una vez iniciado:
 
 ---
 
+## Despliegue en producción
+
+La API está desplegada en un servidor Ubuntu 22.04 y accesible públicamente:
+
+- **Base URL:** `http://46.183.114.247:8081`
+- **Ejemplo:** `http://46.183.114.247:8081/api/medicos/11111111-1111-1111-1111-111111111111`
+
+---
+
 ## Cómo ejecutar los tests
 
 ```bash
