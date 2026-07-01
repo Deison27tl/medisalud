@@ -17,4 +17,5 @@ public interface AppointmentRepositoryPort {
     List<Appointment> findActiveByPatientAndSlot(PatientId patientId, TimeSlot slot);
     List<Appointment> findByDoctorAndDateRange(DoctorId doctorId, LocalDateTime from, LocalDateTime to);
     List<Appointment> findByFilters(AppointmentFilter filter);
+    void deleteById(AppointmentId id);
 }

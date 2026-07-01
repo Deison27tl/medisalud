@@ -9,10 +9,11 @@ import com.ceiba.medisalud.domain.exception.AppointmentNotFoundException;
 import com.ceiba.medisalud.domain.model.appointment.Appointment;
 import com.ceiba.medisalud.domain.model.appointment.AppointmentId;
 import com.ceiba.medisalud.domain.port.out.AppointmentRepositoryPort;
+import org.springframework.transaction.annotation.Transactional;
 
-// SUPUESTO: la atomicidad de cancel + schedule se garantiza mediante @Transactional
-// configurado sobre el bean de infraestructura que expone este servicio,
-// manteniendo el servicio libre de dependencias Spring.
+// @Transactional aquí (excepción justificada): la atomicidad cancel+schedule es un
+// requisito intrínseco de RN-06, no un detalle de cómo se expone por HTTP.
+// Colocarla en el servicio garantiza atomicidad desde cualquier adaptador de entrada.
 public class RescheduleAppointmentService implements RescheduleAppointmentUseCase {
 
     private final AppointmentRepositoryPort appointmentRepository;
@@ -29,6 +30,7 @@ public class RescheduleAppointmentService implements RescheduleAppointmentUseCas
     }
 
     @Override
+    @Transactional
     public Appointment reschedule(RescheduleAppointmentCommand cmd) {
         AppointmentId id = AppointmentId.of(cmd.appointmentId());
 

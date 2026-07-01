@@ -9,7 +9,15 @@
       "Bash(New-Item -ItemType Directory -Force -Path \"C:\\\\Proyectos Java\\\\medisalud\\\\src\\\\test\\\\java\\\\com\\\\ceiba\\\\medisalud\\\\domain\\\\model\\\\doctor\")",
       "Bash(New-Item -ItemType Directory -Force -Path \"C:\\\\Proyectos Java\\\\medisalud\\\\src\\\\test\\\\java\\\\com\\\\ceiba\\\\medisalud\\\\domain\\\\model\\\\patient\")",
       "Bash(New-Item -ItemType Directory -Force -Path \"C:\\\\Proyectos Java\\\\medisalud\\\\src\\\\test\\\\java\\\\com\\\\ceiba\\\\medisalud\\\\domain\\\\model\\\\appointment\")",
-      "Bash(mvn --version)"
+      "Bash(mvn --version)",
+      "Bash(Get-ChildItem -Path \"C:\\\\Proyectos Java\\\\medisalud\" -Recurse -Directory)",
+      "Bash(Select-Object FullName)",
+      "Bash(mvn test *)",
+      "Bash(dir C:\\\\Program Files\\\\JetBrains *)",
+      "Bash(dir \"C:\\\\Program Files\\\\JetBrains\\\\IntelliJ IDEA 2026.1.1\\\\plugins\\\\maven\\\\lib\\\\maven3\\\\bin\")",
+      "Bash(dir \"C:\\\\Program Files\\\\JetBrains\\\\IntelliJ IDEA 2026.1.1\\\\jbr\\\\bin\\\\java.exe\")",
+      "Bash(set \"JAVA_HOME=C:\\\\Program Files\\\\JetBrains\\\\IntelliJ IDEA 2026.1.1\\\\jbr\")",
+      "Bash(\"C:\\\\Program Files\\\\JetBrains\\\\IntelliJ IDEA 2026.1.1\\\\plugins\\\\maven\\\\lib\\\\maven3\\\\bin\\\\mvn.cmd\" test -s \"C:\\\\Proyectos Java\\\\medisalud\\\\mvn-settings-temp.xml\")"
     ]
   }
 }

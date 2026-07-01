@@ -1,7 +1,7 @@
 package com.ceiba.medisalud.application.service;
 
 import com.ceiba.medisalud.domain.exception.AppointmentNotFoundException;
-import com.ceiba.medisalud.domain.exception.InvalidValueException;
+import com.ceiba.medisalud.domain.exception.InvalidStateTransitionException;
 import com.ceiba.medisalud.domain.model.appointment.Appointment;
 import com.ceiba.medisalud.domain.model.appointment.AppointmentId;
 import com.ceiba.medisalud.domain.model.appointment.AppointmentStatus;
@@ -69,7 +69,7 @@ class MarkAppointmentAsAttendedServiceTest {
         when(appointmentRepository.findById(appointmentId)).thenReturn(Optional.of(appointment));
 
         assertThatThrownBy(() -> service.markAsAttended(appointmentId))
-                .isInstanceOf(InvalidValueException.class);
+                .isInstanceOf(InvalidStateTransitionException.class);
         verify(appointmentRepository, never()).save(any());
     }
 }

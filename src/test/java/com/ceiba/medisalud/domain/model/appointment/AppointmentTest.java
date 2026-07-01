@@ -1,6 +1,6 @@
 package com.ceiba.medisalud.domain.model.appointment;
 
-import com.ceiba.medisalud.domain.exception.InvalidValueException;
+import com.ceiba.medisalud.domain.exception.InvalidStateTransitionException;
 import com.ceiba.medisalud.domain.model.doctor.DoctorId;
 import com.ceiba.medisalud.domain.model.patient.PatientId;
 import org.junit.jupiter.api.Test;
@@ -98,7 +98,27 @@ class AppointmentTest {
         Appointment apt = buildAppointment();
         apt.cancel(Instant.now());
         assertThatThrownBy(apt::markAsAttended)
-                .isInstanceOf(InvalidValueException.class);
+                .isInstanceOf(InvalidStateTransitionException.class);
+    }
+
+    // --- guardas de transición de estado en cancel ---
+
+    @Test
+    void cancelar_citaYaCancelada_debeLanzarExcepcion() {
+        Appointment apt = buildAppointment();
+        Instant now = Instant.parse("2026-06-29T08:00:00Z");
+        apt.cancel(now);
+        assertThatThrownBy(() -> apt.cancel(now))
+                .isInstanceOf(InvalidStateTransitionException.class);
+    }
+
+    @Test
+    void cancelar_citaAtendida_debeLanzarExcepcion() {
+        Appointment apt = buildAppointment();
+        Instant now = Instant.parse("2026-06-29T08:00:00Z");
+        apt.markAsAttended();
+        assertThatThrownBy(() -> apt.cancel(now))
+                .isInstanceOf(InvalidStateTransitionException.class);
     }
 
     @Test

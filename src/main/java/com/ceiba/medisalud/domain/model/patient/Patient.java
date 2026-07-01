@@ -62,6 +62,15 @@ public class Patient {
         return countRecentPenalties(now, 30) >= 3;
     }
 
+    public static Patient reconstruct(PatientId id, FullName name, IdentityDocument document,
+                                       PhoneNumber phone, Email email, LocalDate birthDate,
+                                       List<Penalty> existingPenalties) {
+        // LocalDate.MAX bypasses the future-date guard during DB rehydration
+        Patient p = new Patient(id, name, document, phone, email, birthDate, LocalDate.MAX);
+        p.penalties.addAll(existingPenalties);
+        return p;
+    }
+
     public PatientId getId() { return id; }
     public FullName getName() { return name; }
     public IdentityDocument getDocument() { return document; }

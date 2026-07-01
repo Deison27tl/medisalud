@@ -47,6 +47,14 @@ class TimeSlotTest {
     }
 
     @Test
+    void debeRechazarFranjaExactamenteA18h00ElViernes() {
+        // límite exacto: 18:00 NO es franja válida (la última válida es 17:30)
+        LocalDateTime viernesA18 = LocalDateTime.of(2026, 7, 3, 18, 0);
+        assertThatThrownBy(() -> new TimeSlot(viernesA18))
+                .isInstanceOf(InvalidSlotException.class);
+    }
+
+    @Test
     void debeRechazarLunes0730_antesDeHorario() {
         assertThatThrownBy(() -> new TimeSlot(LocalDateTime.of(2026, 6, 29, 7, 30)))
                 .isInstanceOf(InvalidSlotException.class);

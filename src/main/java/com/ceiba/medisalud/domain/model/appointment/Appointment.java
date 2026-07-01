@@ -1,6 +1,6 @@
 package com.ceiba.medisalud.domain.model.appointment;
 
-import com.ceiba.medisalud.domain.exception.InvalidValueException;
+import com.ceiba.medisalud.domain.exception.InvalidStateTransitionException;
 import com.ceiba.medisalud.domain.model.doctor.DoctorId;
 import com.ceiba.medisalud.domain.model.patient.PatientId;
 
@@ -42,15 +42,18 @@ public class Appointment {
     }
 
     public void cancel(Instant now) {
+        if (this.status != AppointmentStatus.PROGRAMADA) {
+            throw new InvalidStateTransitionException(
+                    "Solo se puede cancelar una cita en estado PROGRAMADA. Estado actual: " + this.status);
+        }
         this.status = AppointmentStatus.CANCELADA;
         this.cancelledAt = LocalDateTime.ofInstant(now, ZoneOffset.UTC);
     }
 
     public void markAsAttended() {
-        // SUPUESTO: solo se puede marcar como atendida si estaba PROGRAMADA
         if (this.status != AppointmentStatus.PROGRAMADA) {
-            throw new InvalidValueException(
-                    "Solo se puede marcar como atendida una cita en estado PROGRAMADA");
+            throw new InvalidStateTransitionException(
+                    "Solo se puede marcar como atendida una cita en estado PROGRAMADA. Estado actual: " + this.status);
         }
         this.status = AppointmentStatus.ATENDIDA;
     }
@@ -58,6 +61,15 @@ public class Appointment {
     public boolean isActive() {
         return status == AppointmentStatus.PROGRAMADA
                 || status == AppointmentStatus.ATENDIDA;
+    }
+
+    public static Appointment reconstruct(
+            AppointmentId id, PatientId patientId, DoctorId doctorId,
+            TimeSlot slot, AppointmentStatus status, LocalDateTime cancelledAt) {
+        Appointment apt = new Appointment(id, patientId, doctorId, slot);
+        apt.status = status;
+        apt.cancelledAt = cancelledAt;
+        return apt;
     }
 
     public AppointmentId getId() { return id; }

@@ -40,13 +40,13 @@ public final class TimeSlot {
         if (day == DayOfWeek.SATURDAY) {
             if (time.isBefore(WORKDAY_START) || !time.isBefore(SATURDAY_END)) {
                 throw new InvalidSlotException(
-                        "Los sabados la atencion es de 08:00 a 12:30 (ultima franja)");
+                        "Los sabados la atencion es de 08:00 a 13:00");
             }
         } else {
             // Lunes a Viernes
             if (time.isBefore(WORKDAY_START) || !time.isBefore(WORKDAY_END)) {
                 throw new InvalidSlotException(
-                        "De lunes a viernes la atencion es de 08:00 a 17:30 (ultima franja)");
+                        "De lunes a viernes la atencion es de 08:00 a 18:00");
             }
         }
 

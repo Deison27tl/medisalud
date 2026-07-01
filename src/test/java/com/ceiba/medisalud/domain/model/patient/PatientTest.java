@@ -10,12 +10,21 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.*;
 
 class PatientTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 6, 30);
+
+    private Patient buildPatientWithPenalties(Instant... cancelledAts) {
+        Patient patient = buildPatient(null);
+        for (Instant instant : cancelledAts) {
+            patient.registerPenalty(LocalDateTime.ofInstant(instant, ZoneOffset.UTC));
+        }
+        return patient;
+    }
 
     private Patient buildPatient(LocalDate birthDate) {
         return new Patient(
@@ -113,6 +122,28 @@ class PatientTest {
         patient.registerPenalty(LocalDateTime.ofInstant(now.minusSeconds(86400L * 31), ZoneOffset.UTC));
 
         assertThat(patient.isBlocked(now)).isFalse();
+    }
+
+    @Test
+    void pacienteConPenalizacionDe29Dias_noDebeEstarBloqueado() {
+        Instant now = Instant.parse("2026-06-30T10:00:00Z");
+        // hace 31 días queda fuera de la ventana → solo 2 penalizaciones válidas → NO bloqueado
+        Patient patient = buildPatientWithPenalties(
+                now.minus(31, ChronoUnit.DAYS),
+                now.minus(10, ChronoUnit.DAYS),
+                now.minus(5,  ChronoUnit.DAYS));
+        assertThat(patient.isBlocked(now)).isFalse();
+    }
+
+    @Test
+    void pacienteConTresPenalizacionesDentroDeVentana_debeEstarBloqueado() {
+        Instant now = Instant.parse("2026-06-30T10:00:00Z");
+        // las 3 están dentro de los 30 días → bloqueado
+        Patient patient = buildPatientWithPenalties(
+                now.minus(29, ChronoUnit.DAYS),
+                now.minus(10, ChronoUnit.DAYS),
+                now.minus(5,  ChronoUnit.DAYS));
+        assertThat(patient.isBlocked(now)).isTrue();
     }
 
     @Test
